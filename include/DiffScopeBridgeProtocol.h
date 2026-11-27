@@ -28,9 +28,9 @@
  * | Transport | TransportRequestV1 | Empty |
  * | BeginOffline, EndOffline | Empty | AudioGenerationReplyV1 |
  * | SetEditorVisible | SetEditorVisibleRequestV1 | Empty |
- * | GetState | Empty | GetStateReplyV1 |
+ * | SaveState | Empty | SaveStateReplyV1 |
  * | RestoreState | RestoreStateRequestV1 | Empty |
- * | SetStorageMode | SetStorageModeRequestV1 | SetStorageModeReplyV1 |
+ * | ProjectAction | ProjectActionRequestV1 | ProjectActionReplyV1 |
  * | Status | Server event | StatusEventV1 |
  *
  * Every error reply uses ControlErrorReplyV1. An empty body occupies zero bytes.
@@ -86,10 +86,10 @@ enum class ControlOpcode : std::uint16_t {
     EndOffline = 8,       ///< Ends or cancels the current offline render batch.
     SetEditorVisible = 9, ///< Sets the DiffScope project window visibility.
     RevealProject = 10,   ///< Shows the DiffScope project window and requests activation.
-    GetState = 11,        ///< Captures a complete project state packet.
+    SaveState = 11,       ///< Saves the project and returns a complete state packet.
     RestoreState = 12,    ///< Restores a complete project state packet.
     Status = 13,          ///< Reports project, audio, window, and error status.
-    SetStorageMode = 14,  ///< Changes how the current project is persisted.
+    ProjectAction = 15,  ///< Performs a user-initiated project operation.
 };
 
 /**
@@ -131,6 +131,14 @@ enum class ControlErrorCode : std::uint16_t {
 enum class BridgeStateKind : std::uint8_t {
     ExternalFile = 1, ///< The state payload is a UTF-8 absolute project file path.
     HostState = 2,    ///< The state payload is an OpenDSPX project snapshot.
+};
+
+/** A project operation initiated in the Bridge editor. */
+enum class ProjectAction : std::uint8_t {
+    LinkFile = 1,     ///< Opens and associates an existing project file.
+    ImportToHost = 2, ///< Opens an existing file as a project stored by the host.
+    SaveToFile = 3,   ///< Saves the current host-stored project to its first associated file.
+    StoreInHost = 4,  ///< Releases the current file association and retains the live project.
 };
 
 /**
@@ -197,10 +205,10 @@ struct ControlFrameV1 {
 };
 
 /**
- * @brief State packet carried by Attach, RestoreState, GetState, and SetStorageMode bodies.
+ * @brief State packet carried by Attach, RestoreState, SaveState, and ProjectAction bodies.
  *
  * The packet is the complete body of a RestoreState request and the complete body of a
- * GetState or SetStorageMode success reply. The packet is also appended to the fixed fields of AttachRequestV1.
+ * SaveState or ProjectAction success reply. The packet is also appended to the fixed fields of AttachRequestV1.
  * The packet length equals the remaining body bytes and is at least 4 bytes.
  *
  * The receiver rejects the packet with ControlErrorCode::InvalidState if the version, kind,
@@ -319,8 +327,8 @@ struct SetEditorVisibleRequestV1 {
     std::uint8_t visible; ///< 0: Requested project window visibility. The value is 0 or 1.
 };
 
-/** The complete bridge state packet returned by a successful GetState. */
-using GetStateReplyV1 = BridgeStatePacketV1;
+/** The complete bridge state packet returned by a successful SaveState. */
+using SaveStateReplyV1 = BridgeStatePacketV1;
 
 /**
  * @brief RestoreState request body.
@@ -331,15 +339,15 @@ using GetStateReplyV1 = BridgeStatePacketV1;
 using RestoreStateRequestV1 = BridgeStatePacketV1;
 
 /**
- * Changes the storage mode of the live project. An ExternalFile request can remain pending
- * while DiffScope prompts for a path. A successful reply contains the resulting state packet.
+ * A project operation that can remain pending during file selection and confirmation in DiffScope.
+ * A successful reply contains the state packet for the resulting project.
  */
-struct SetStorageModeRequestV1 {
-    BridgeStateKind kind; ///< 0: Target storage mode.
+struct ProjectActionRequestV1 {
+    ProjectAction action; ///< 0: Requested operation.
 };
 
-/** The complete state packet after a successful storage mode change. */
-using SetStorageModeReplyV1 = BridgeStatePacketV1;
+/** The complete state packet after a successful project operation. */
+using ProjectActionReplyV1 = BridgeStatePacketV1;
 
 /**
  * @brief Status event body and the status embedded in AttachReplyV1.
@@ -442,7 +450,7 @@ static_assert(offsetof(ConfigureAudioReplyV1, names) == 12);
 static_assert(sizeof(TransportRequestV1) == 16 && offsetof(TransportRequestV1, hostState) == 8);
 static_assert(sizeof(AudioGenerationReplyV1) == 4);
 static_assert(sizeof(SetEditorVisibleRequestV1) == 1);
-static_assert(sizeof(SetStorageModeRequestV1) == 1);
+static_assert(sizeof(ProjectActionRequestV1) == 1);
 static_assert(offsetof(StatusEventV1, text) == 16 && offsetof(StatusEventV1, detailBytes) == 12);
 static_assert(offsetof(ControlErrorReplyV1, detail) == 4);
 static_assert(std::is_trivial_v<AudioRequestV1> && std::is_standard_layout_v<AudioRequestV1>);
