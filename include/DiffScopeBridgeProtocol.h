@@ -30,6 +30,7 @@
  * | SetEditorVisible | SetEditorVisibleRequestV1 | Empty |
  * | GetState | Empty | GetStateReplyV1 |
  * | RestoreState | RestoreStateRequestV1 | Empty |
+ * | SetStorageMode | SetStorageModeRequestV1 | SetStorageModeReplyV1 |
  * | Status | Server event | StatusEventV1 |
  *
  * Every error reply uses ControlErrorReplyV1. An empty body occupies zero bytes.
@@ -88,6 +89,7 @@ enum class ControlOpcode : std::uint16_t {
     GetState = 11,        ///< Captures a complete project state packet.
     RestoreState = 12,    ///< Restores a complete project state packet.
     Status = 13,          ///< Reports project, audio, window, and error status.
+    SetStorageMode = 14,  ///< Changes how the current project is persisted.
 };
 
 /**
@@ -195,10 +197,10 @@ struct ControlFrameV1 {
 };
 
 /**
- * @brief State packet carried by Attach, RestoreState, and GetState bodies.
+ * @brief State packet carried by Attach, RestoreState, GetState, and SetStorageMode bodies.
  *
  * The packet is the complete body of a RestoreState request and the complete body of a
- * GetState success reply. The packet is also appended to the fixed fields of AttachRequestV1.
+ * GetState or SetStorageMode success reply. The packet is also appended to the fixed fields of AttachRequestV1.
  * The packet length equals the remaining body bytes and is at least 4 bytes.
  *
  * The receiver rejects the packet with ControlErrorCode::InvalidState if the version, kind,
@@ -329,6 +331,17 @@ using GetStateReplyV1 = BridgeStatePacketV1;
 using RestoreStateRequestV1 = BridgeStatePacketV1;
 
 /**
+ * Changes the storage mode of the live project. An ExternalFile request can remain pending
+ * while DiffScope prompts for a path. A successful reply contains the resulting state packet.
+ */
+struct SetStorageModeRequestV1 {
+    BridgeStateKind kind; ///< 0: Target storage mode.
+};
+
+/** The complete state packet after a successful storage mode change. */
+using SetStorageModeReplyV1 = BridgeStatePacketV1;
+
+/**
  * @brief Status event body and the status embedded in AttachReplyV1.
  *
  * The body length is 16 plus externalPathBytes plus detailBytes. The external path is empty if
@@ -429,6 +442,7 @@ static_assert(offsetof(ConfigureAudioReplyV1, names) == 12);
 static_assert(sizeof(TransportRequestV1) == 16 && offsetof(TransportRequestV1, hostState) == 8);
 static_assert(sizeof(AudioGenerationReplyV1) == 4);
 static_assert(sizeof(SetEditorVisibleRequestV1) == 1);
+static_assert(sizeof(SetStorageModeRequestV1) == 1);
 static_assert(offsetof(StatusEventV1, text) == 16 && offsetof(StatusEventV1, detailBytes) == 12);
 static_assert(offsetof(ControlErrorReplyV1, detail) == 4);
 static_assert(std::is_trivial_v<AudioRequestV1> && std::is_standard_layout_v<AudioRequestV1>);
